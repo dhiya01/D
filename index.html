@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>مكتبة الونشريس - إدارة السلع</title>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<!-- ZXing barcode scanner library -->
+<script src="https://unpkg.com/@zxing/library@0.18.6"></script>
+
+<style>
+:root{
+--gold: #d4af37;
+--gold-dark: #b58f2d;
+--purple-1: #6c4bd0;
+--purple-2: #9b6fe2;
+--white: #fff;
+--glass: rgba(255,255,255,0.08);
+}
+*{box-sizing:border-box;font-family:'Cairo',sans-serif}
+html,body{height:100%;margin:0;background:linear-gradient(135deg,var(--purple-1),var(--purple-2));color:#0b0222}
+/* Container */
+.app{
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+padding:24px;
+}
+
+/* Card base */
+.card{
+width:100%;
+max-width:980px;
+background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+border-radius:16px;
+box-shadow: 0 10px 30px rgba(11,2,34,0.25);
+padding:28px;
+color:var(--white);
+backdrop-filter: blur(6px);
+}
+
+/* Header title (login style) */
+.hero-title{
+text-align:center;
+font-size:28px;
+font-weight:700;
+margin-bottom:20px;
+letter-spacing:1px;
+color:#fff;
+}
+
+/* Login form */
+.login-box{
+display:flex;
+gap:18px;
+align-items:center;
+justify-content:center;
+flex-direction:column;
+padding:20px;
+}
+.field{
+width:100%;
+max-width:420px;
+display:flex;
+flex-direction:column;
+gap:8px;
+}
+label{
+font-size:14px;
+color:rgba(255,255,255,0.92);
+}
+input[type="text"], input[type="password"], input[type="number"]{
+padding:12px 14px;
+border-radius:12px;
+border:1px solid rgba(255,255,255,0.06);
+background: rgba(255,255,255,0.03);
+color: #fff;
+outline:none;
+font-size:16px;
+transition: transform .15s ease, box-shadow .15s;
+}
+input:focus{box-shadow: 0 6px 22px rgba(0,0,0,0.35); transform: translateY(-2px); border-color: rgba(255,255,255,0.12)}
+
+/* Buttons */
+.btn{
+padding:12px 20px;
+border-radius:12px;
+border:none;
+cursor:pointer;
+font-weight:700;
+letter-spacing:0.6px;
+transition: transform .12s ease, box-shadow .12s;
+box-shadow: 0 6px 18px rgba(11,2,34,0.25);
+}
+.btn:active{transform:translateY(1px)}
+.btn-gold{
+background: linear-gradient(180deg,var(--gold),var(--gold-dark));
+color:#200f00;
+box-shadow: 0 12px 30px rgba(0,0,0,0.35), inset 0 -6px 12px rgba(255,255,255,0.06);
+}
+.btn-outline{
+background: transparent;
+color: #fff;
+border:1px solid rgba(255,255,255,0.12);
+}
+
+/* Center group for dashboard buttons */
+.center-buttons{
+display:flex;
+flex-direction:column;
+gap:16px;
+align-items:center;
+justify-content:center;
+margin-top:18px;
+}
+.center-buttons .btn{width:260px; font-size:16px; padding:14px 18px; border-radius:18px}
+
+/* Warehouse table */
+.warehouse{
+overflow:auto;
+margin-top:8px;
+}
+table{
+width:100%;
+border-collapse:collapse;
+min-width:620px;
+background: rgba(255,255,255,0.02);
+border-radius:8px;
+overflow:hidden;
+}
+thead th{
+text-align:right;
+padding:12px 16px;
+background: rgba(255,255,255,0.03);
+font-weight:700;
+color:#fff;
+font-size:14px;
+}
+tbody td{
+padding:12px 16px;
+border-top:1px solid rgba(255,255,255,0.03);
+color:#fff;
+font-size:14px;
+}
+
+.controls{
+display:flex;
+gap:12px;
+align-items:center;
+justify-content:flex-end;
+margin-top:12px;
+flex-wrap:wrap;
+}
+
+.small-btn{
+padding:8px 10px;border-radius:10px;border:none;font-weight:700;cursor:pointer;
+background:rgba(255,255,255,0.04); color:#fff;
+box-shadow: 0 6px 18px rgba(11,2,34,0.2);
+}
+
+.gold-small{
+background: linear-gradient(180deg,var(--gold),var(--gold-dark));
+color:#1c0e00;
+}
+
+/* Modal */
+.modal-backdrop{
+position:fixed;inset:0;background:rgba(2,1,10,0.55);display:flex;align-items:center;justify-content:center;z-index:80;
+}
+.modal{
+background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+padding:18px;border-radius:12px;max-width:420px;width:90%;color:#fff;
+box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+}
+.modal h3{margin:0 0 12px 0}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+
+/* Small camera view */
+#video{
+width:100%;
+border-radius:8px;
+background:#000;
+}
+
+/* Footer small note */
+.muted{font-size:12px;color:rgba(255,255,255,0.66);margin-top:8px}
+
+/* responsive */
+@media (max-width:640px){
+.card{padding:16px}
+.hero-title{font-size:22px}
+.btn{width:100%}
+table{min-width:520px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="card" id="appCard">
+
+<!-- LOGIN VIEW -->
+<div id="loginView" class="view">
+<div class="hero-title">مكتبة الونشريس</div>
+<div class="login-box" role="form" aria-labelledby="loginTitle">
+<div class="field">
+<label for="username">Nom d'utilisateur</label>
+<input id="username" type="text" placeholder="Entrez votre nom d'utilisateur">
+</div>
+<div class="field">
+<label for="password">Mot de passe</label>
+<input id="password" type="password" placeholder="Entrez le mot de passe">
+</div>
+<div style="width:100%;max-width:420px;display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:10px">
+<button id="loginBtn" class="btn btn-gold">Se connecter</button>
+<button id="forgotBtn" class="btn btn-outline">Besoin d'aide?</button>
+</div>
+<div class="muted">Entrez les informations pour accéder à l'application.</div>
+</div>
+</div>
+
+<!-- DASHBOARD VIEW (after successful login) -->
+<div id="dashboardView" class="view" style="display:none">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="display:flex;gap:8px;align-items:center">
+<button class="small-btn" id="logoutBtn">⬅ الرجوع</button>
+<div style="font-weight:700;font-size:18px;color:#fff">لوحة التحكم</div>
+</div>
+</div>
+
+<div class="center-buttons">
+<button id="addItemBtn" class="btn btn-gold">إضافة سلعة</button>
+<button id="searchItemBtn" class="btn btn-gold">البحث عن سلعة</button>
+</div>
+<div class="muted" style="text-align:center;margin-top:18px">اختر إجراء من الأعلى — التصميم عصري وانسيابي.</div>
+</div>
+
+<!-- WAREHOUSE VIEW -->
+<div id="warehouseView" class="view" style="display:none">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+<div style="display:flex;gap:8px;align-items:center">
+<button class="small-btn" id="backToDash">⬅ الرجوع</button>
+<div style="font-weight:800;font-size:18px;color:#fff">مخزن المكتبة</div>
+</div>
+<div style="display:flex;gap:8px;align-items:center">
+<button id="exportBtn" class="small-btn">تصدير CSV</button>
+<button id="importBtn" class="small-btn">استيراد</button>
+</div>
+</div>
+
+<div class="warehouse">
+<table aria-label="مخزن المكتبة - جدول">
+<thead>
+<tr>
+<th>السعر (د.ج)</th>
+<th>code</th>
+<th>اسم المنتج</th>
+</tr>
+</thead>
+<tbody id="productTableBody">
+<!-- rows injected -->
+</tbody>
+</table>
+</div>
+
+<div class="controls">
+<button id="addRowBtn" class="small-btn gold-small">زيادة منتج</button>
+<button id="scanAddBtn" class="small-btn">مسح code (أضف عن طريق المسح)</button>
+<button id="clearBtn" class="small-btn">مسح المخزن (اختياري)</button>
+</div>
+
+<div id="addRowForm" style="margin-top:14px;display:none">
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+<input id="newName" type="text" placeholder="اسم المنتج" style="padding:10px;border-radius:10px;border:none;min-width:180px">
+<input id="newCode" type="text" placeholder="code" style="padding:10px;border-radius:10px;border:none;min-width:140px">
+<button id="scanCodeInline" class="small-btn">🖐 سكان</button>
+<input id="newPrice" type="number" placeholder="السعر بالدينار" style="padding:10px;border-radius:10px;border:none;min-width:140px">
+<button id="saveNewRow" class="small-btn gold-small">حفظ</button>
+<button id="cancelAddRow" class="small-btn">إلغاء</button>
+</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!-- MODALS (hidden by default) -->
+<div id="modalRoot" style="display:none"></div>
+
+<script>
+/********* بيانات الاعتماد وتهيئة *********/
+const CORRECT_USERNAME = 'dhiya._ed';
+const CORRECT_PASSWORD = 'dhiya1103';
+// Note: credentials are case-sensitive
+
+// Views
+const loginView = document.getElementById('loginView');
+const dashboardView = document.getElementById('dashboardView');
+const warehouseView = document.getElementById('warehouseView');
+const modalRoot = document.getElementById('modalRoot');
+
+// Login elements
+const usernameInput = document.getElementById('username');
+const passwordInput = document.getElementById('password');
+const loginBtn = document.getElementById('loginBtn');
+const forgotBtn = document.getElementById('forgotBtn');
+
+// Dashboard controls
+const addItemBtn = document.getElementById('addItemBtn');
+const searchItemBtn = document.getElementById('searchItemBtn');
+const logoutBtn = document.getElementById('logoutBtn');
+
+// Warehouse elements
+const productTableBody = document.getElementById('productTableBody');
+const backToDash = document.getElementById('backToDash');
+const addRowBtn = document.getElementById('addRowBtn');
+const addRowForm = document.getElementById('addRowForm');
+const newName = document.getElementById('newName');
+const newCode = document.getElementById('newCode');
+const newPrice = document.getElementById('newPrice');
+const saveNewRow = document.getElementById('saveNewRow');
+const cancelAddRow = document.getElementById('cancelAddRow');
+const scanCodeInline = document.getElementById('scanCodeInline');
+const scanAddBtn = document.getElementById('scanAddBtn');
+const clearBtn = document.getElementById('clearBtn');
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+
+// Storage key
+const STORAGE_KEY = 'library_products_v1';
+
+// Helper: get products array from localStorage
+function loadProducts(){
+try{
+const raw = localStorage.getItem(STORAGE_KEY);
+if(!raw) return [];
+const arr = JSON.parse(raw);
+if(!Array.isArray(arr)) return [];
+return arr;
+} catch(e){ console.error(e); return [];}
+}
+function saveProducts(arr){
+localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+}
+
+// Render products table
+function renderProducts(){
+const products = loadProducts();
+productTableBody.innerHTML = '';
+if(products.length === 0){
+productTableBody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:rgba(255,255,255,0.6)">لا توجد منتجات حتى الآن — أضف منتجًا جديدًا.</td></tr>';
+return;
+}
+for(let i=products.length-1;i>=0;i--){
+const p = products[i];
+const tr = document.createElement('tr');
+tr.innerHTML = `
+<td style="text-align:right">${Number(p.price).toLocaleString('ar-EG')} د.ج</td>
+<td style="text-align:right;white-space:nowrap">
+${escapeHtml(p.code)}
+<button class="small-btn" data-index="${i}" data-action="scanUpdate" style="margin-right:8px">🖐 سكان</button>
+</td>
+<td style="text-align:right;white-space:normal">${escapeHtml(p.name)}
+<div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-start">
+<button class="small-btn" data-index="${i}" data-action="edit">تعديل</button>
+<button class="small-btn" data-index="${i}" data-action="delete">حذف</button>
+</div>
+</td>
+`;
+productTableBody.appendChild(tr);
+}
+}
+
+// Utility: escape HTML
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m] })}
+
+// Simple modal helper
+function showModal(contentHTML, options = {}){
+modalRoot.style.display = 'block';
+modalRoot.innerHTML = `
+<div class="modal-backdrop" id="modalBackdrop">
+<div class="modal" role="dialog" aria-modal="true">${contentHTML}</div>
+</div>
+`;
+const backdrop = document.getElementById('modalBackdrop');
+backdrop.addEventListener('click', (e) => {
+if(e.target === backdrop && options.dismissible !== false) closeModal();
+});
+}
+function closeModal(){
+modalRoot.style.display = 'none';
+modalRoot.innerHTML = '';
+// stop any scanner camera by calling stopScannerIfAny
+stopScannerIfAny();
+}
+
+// Login logic
+loginBtn.addEventListener('click', () => {
+const u = (usernameInput.value||'').trim();
+const p = (passwordInput.value||'').trim();
+if(u === CORRECT_USERNAME && p === CORRECT_PASSWORD){
+// success -> dashboard
+loginView.style.display = 'none';
+dashboardView.style.display = 'block';
+warehouseView.style.display = 'none';
+} else {
+// show modal message in arabic/french
+showModal(`
+<h3>Informations incorrectes</h3>
+<div>Nom d'utilisateur ou mot de passe incorrect.</div>
+<div class="actions" style="margin-top:14px">
+<button class="btn btn-gold" id="modalOkBtn">Réessayer</button>
+</div>
+`, {dismissible:true});
+document.getElementById('modalOkBtn').addEventListener('click', closeModal);
+}
+});
+
+// Logout/back
+logoutBtn.addEventListener('click', () => {
+// back to login
+dashboardView.style.display = 'none';
+loginView.style.display = 'block';
+passwordInput.value = '';
+});
+backToDash.addEventListener('click', () => {
+warehouseView.style.display = 'none';
+dashboardView.style.display = 'block';
+});
+
+// Add Item flow: show small modal to input code only
+addItemBtn.addEventListener('click', () => {
+showModal(`
+<h3>أدخل الرمز</h3>
+<div>من فضلك أدخل رمز التأكيد للمتابعة.</div>
+<input id="confirmCodeInput" type="text" placeholder="أدخل الرمز" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:none">
+<div class="actions">
+<button class="btn btn-outline" id="cancelCodeBtn">إلغاء</button>
+<button class="btn btn-gold" id="confirmCodeBtn">تأكيد</button>
+</div>
+`, {dismissible:false});
+const confirmInput = document.getElementById('confirmCodeInput');
+document.getElementById('cancelCodeBtn').addEventListener('click', closeModal);
+document.getElementById('confirmCodeBtn').addEventListener('click', () => {
+const v = (confirmInput.value||'').trim();
+// check code: the real code is 150462 but we DO NOT reveal it anywhere
+if(v === '150462'){
+// close modal and navigate to warehouse
+closeModal();
+dashboardView.style.display = 'none';
+warehouseView.style.display = 'block';
+addRowForm.style.display = 'none';
+renderProducts();
+} else {
+// incorrect: show error but don't reveal the correct code
+confirmInput.style.animation = 'shake .12s 2';
+setTimeout(()=>confirmInput.style.animation='none',300);
+showModal(`<h3>رمز غير صحيح</h3><div>الرمز الذي أدخلته غير صحيح. حاول مرة أخرى.</div><div class="actions"><button class="btn btn-gold" id="okErr">حسناً</button></div>`);
+document.getElementById('okErr').addEventListener('click', closeModal);
+}
+});
+});
+
+// Search Item flow: scan code and show product
+searchItemBtn.addEventListener('click', async () => {
+// start scanner modal directly
+await showScanModal({
+title: 'مسح code للبحث',
+onDetected: (code) => {
+closeModal();
+const products = loadProducts();
+const found = products.find(p => p.code === code);
+if(found){
+showModal(`
+<h3>نتيجة البحث</h3>
+<div style="margin-top:8px"><strong>المنتج:</strong> ${escapeHtml(found.name)}</div>
+<div style="margin-top:6px"><strong>السعر:</strong> ${Number(found.price).toLocaleString('ar-EG')} د.ج</div>
+<div style="margin-top:12px" class="actions"><button class="btn btn-gold" id="okView">حسناً</button></div>
+`);
+document.getElementById('okView').addEventListener('click', closeModal);
+} else {
+showModal(`<h3>غير موجود</h3><div>لم يتم العثور على منتج بهذا الرمز.</div><div class="actions"><button class="btn btn-gold" id="okNot">حسناً</button></div>`);
+document.getElementById('okNot').addEventListener('click', closeModal);
+}
+}
+});
+});
+
+// Add row button in warehouse
+addRowBtn.addEventListener('click', () => {
+addRowForm.style.display = addRowForm.style.display === 'none' ? 'block' : 'none';
+newName.value = '';
+newCode.value = '';
+newPrice.value = '';
+});
+cancelAddRow.addEventListener('click', () => { addRowForm.style.display = 'none'; });
+
+// Inline scan to fill code
+scanCodeInline.addEventListener('click', async () => {
+await showScanModal({
+title: 'سكان - ضع الكاميرا نحو الباركود',
+onDetected: (code) => {
+newCode.value = code;
+closeModal();
+}
+});
+});
+
+// Save new row
+saveNewRow.addEventListener('click', () => {
+const name = (newName.value||'').trim();
+const code = (newCode.value||'').trim();
+const price = (newPrice.value||'').trim();
+
+if(!name || !code || !price){
+showModal(`<h3>خطأ</h3><div>يرجى ملء كل الحقول.</div><div class="actions"><button class="btn btn-gold" id="okFill">حسناً</button></div>`);
+document.getElementById('okFill').addEventListener('click', closeModal);
+return;
+}
+
+const products = loadProducts();
+// prevent duplicate codes
+const exists = products.find(p => p.code === code);
+if(exists){
+showModal(`<h3>كود موجود</h3><div>هذا الكود موجود بالفعل. يمكنك تعديل المنتج بدلاً من الإضافة.</div><div class="actions"><button class="btn btn-gold" id="okDup">حسناً</button></div>`);
+document.getElementById('okDup').addEventListener('click', closeModal);
+return;
+}
+
+products.push({ name, code, price:Number(price) });
+saveProducts(products);
+renderProducts();
+addRowForm.style.display = 'none';
+});
+
+// scanAddBtn: scan to create product quickly (opens modal to input name + price after scanning)
+scanAddBtn.addEventListener('click', async () => {
+await showScanModal({
+title: 'سكان - لإضافة منتج',
+onDetected: (code) => {
+closeModal();
+// now show small modal to enter name + price (code filled)
+showModal(`
+<h3>إضافة منتج (تم قراءة الكود)</h3>
+<div style="margin-top:6px"><strong>code:</strong> ${escapeHtml(code)}</div>
+<input id="mName" type="text" placeholder="اسم المنتج" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:none">
+<input id="mPrice" type="number" placeholder="السعر بالدينار" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:none">
+<div class="actions">
+<button class="btn btn-outline" id="cancelAddFromScan">إلغاء</button>
+<button class="btn btn-gold" id="saveAddFromScan">حفظ المنتج</button>
+</div>
+`);
+document.getElementById('cancelAddFromScan').addEventListener('click', closeModal);
+document.getElementById('saveAddFromScan').addEventListener('click', () => {
+const name = document.getElementById('mName').value.trim();
+const price = document.getElementById('mPrice').value.trim();
+if(!name || !price){
+alert('يرجى إدخال الاسم والسعر.');
+return;
+}
+const products = loadProducts();
+if(products.find(p=>p.code===code)){
+alert('هذا الكود موجود بالفعل.');
+return;
+}
+products.push({ name, code, price:Number(price) });
+saveProducts(products);
+renderProducts();
+closeModal();
+});
+}
+});
+});
+
+// Clear storage (optional)
+clearBtn.addEventListener('click', () => {
+showModal(`<h3>مسح المخزن</h3><div>هل تريد حقاً مسح كل المنتجات؟</div><div class="actions"><button class="btn btn-outline" id="cancelClear">إلغاء</button><button class="btn btn-gold" id="doClear">نعم امسح</button></div>`);
+document.getElementById('cancelClear').addEventListener('click', closeModal);
+document.getElementById('doClear').addEventListener('click', () => {
+localStorage.removeItem(STORAGE_KEY);
+renderProducts();
+closeModal();
+});
+});
+
+// Export CSV
+exportBtn.addEventListener('click', () => {
+const products = loadProducts();
+if(products.length === 0){ alert('لا توجد بيانات للتصدير'); return; }
+const header = ['name','code','price'];
+const rows = products.map(p => [p.name,p.code,p.price]);
+const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\\n');
+const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url; a.download = 'library_products.csv'; document.body.appendChild(a); a.click(); a.remove();
+URL.revokeObjectURL(url);
+});
+
+// Import (basic)
+importBtn.addEventListener('click', () => {
+const input = document.createElement('input');
+input.type = 'file';
+input.accept = '.csv,text/csv';
+input.onchange = (e) => {
+const f = e.target.files[0];
+if(!f) return;
+const reader = new FileReader();
+reader.onload = () => {
+const txt = reader.result;
+// simple CSV parse: expect header name,code,price
+const lines = txt.split(/\\r?\\n/).filter(Boolean);
+const rows = lines.slice(1).map(l => l.split(',').map(c => c.replace(/^"(.*)"$/,'$1')));
+const products = loadProducts();
+for(const r of rows){
+if(r.length>=3){
+const name = r[0].trim(), code=r[1].trim(), price=Number(r[2]);
+if(!products.find(p=>p.code===code)){
+products.push({name,code,price});
+}
+}
+}
+saveProducts(products);
+renderProducts();
+alert('تم الاستيراد (تم تجاهل الأكواد المكررة).');
+};
+reader.readAsText(f,'utf-8');
+};
+input.click();
+});
+
+// Table actions (edit/delete)
+productTableBody.addEventListener('click', (e) => {
+const action = e.target.dataset.action;
+const idx = e.target.dataset.index;
+if(!action) return;
+const products = loadProducts();
+if(action === 'delete'){
+showModal(`<h3>حذف</h3><div>هل تريد حذف هذا المنتج؟</div><div class="actions"><button class="btn btn-outline" id="noDel">إلغاء</button><button class="btn btn-gold" id="yesDel">نعم حذف</button></div>`);
+document.getElementById('noDel').addEventListener('click', closeModal);
+document.getElementById('yesDel').addEventListener('click', () => {
+const realIndex = products.length - 1 - Number(idx);
+products.splice(realIndex,1);
+saveProducts(products);
+renderProducts();
+closeModal();
+});
+} else if(action === 'edit'){
+const realIndex = products.length - 1 - Number(idx);
+const p = products[realIndex];
+showModal(`
+<h3>تعديل المنتج</h3>
+<input id="editName" type="text" value="${escapeHtml(p.name)}" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:none">
+<input id="editPrice" type="number" value="${escapeHtml(p.price)}" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:none">
+<div class="actions"><button class="btn btn-outline" id="cancelEdit">إلغاء</button><button class="btn btn-gold" id="saveEdit">حفظ</button></div>
+`);
+document.getElementById('cancelEdit').addEventListener('click', closeModal);
+document.getElementById('saveEdit').addEventListener('click', () => {
+const name = document.getElementById('editName').value.trim();
+const price = document.getElementById('editPrice').value.trim();
+if(!name || !price){ alert('املأ الحقول'); return; }
+p.name = name; p.price = Number(price);
+saveProducts(products);
+renderProducts();
+closeModal();
+});
+} else if(action === 'scanUpdate'){
+// scan barcode and set as this product code (update code)
+(async () => {
+await showScanModal({
+title: 'سكان لتجديد/تحديث الكود',
+onDetected: (code) => {
+closeModal();
+const realIndex = products.length - 1 - Number(idx);
+// ensure no other product has this code
+if(products.find((x,ii) => ii !== realIndex && x.code === code)){
+alert('هذا الكود مستخدم لمنتج آخر.');
+return;
+}
+products[realIndex].code = code;
+saveProducts(products);
+renderProducts();
+}
+});
+})();
+}
+});
+
+/**************** Barcode scanner using ZXing *****************/
+let selectedDeviceId = null;
+let zxBrowserCodeReader = null;
+
+async function showScanModal({title='Scanner', onDetected}) {
+showModal(`
+<h3>${title}</h3>
+<div style="margin-top:8px">ضع الكاميرا نحو الباركود؛ سيتم الكشف تلقائياً.</div>
+<video id="video" playsinline></video>
+<div style="display:flex;gap:8px;margin-top:8px;justify-content:space-between;align-items:center">
+<select id="deviceSelect" style="padding:8px;border-radius:8px;border:none;background:rgba(255,255,255,0.03);color:#fff"></select>
+<div>
+<button class="small-btn" id="modalCancelScan">إلغاء</button>
+</div>
+</div>
+`, {dismissible:false});
+const video = document.getElementById('video');
+const deviceSelect = document.getElementById('deviceSelect');
+document.getElementById('modalCancelScan').addEventListener('click', () => {
+closeModal();
+});
+
+// init ZXing
+if(!zxBrowserCodeReader){
+zxBrowserCodeReader = new ZXing.BrowserMultiFormatReader();
+}
+try{
+const devices = await ZXing.BrowserCodeReader.listVideoInputDevices();
+deviceSelect.innerHTML = '';
+devices.forEach(d => {
+const opt = document.createElement('option');
+opt.value = d.deviceId;
+opt.textContent = d.label || `Camera ${deviceSelect.length+1}`;
+deviceSelect.appendChild(opt);
+});
+if(devices.length > 0){
+selectedDeviceId = devices[0].deviceId;
+deviceSelect.value = selectedDeviceId;
+}
+deviceSelect.addEventListener('change', async () => {
+selectedDeviceId = deviceSelect.value;
+await startDecodingFromDevice(selectedDeviceId, video, onDetected);
+});
+await startDecodingFromDevice(selectedDeviceId, video, onDetected);
+} catch(err){
+console.error(err);
+closeModal();
+alert('فشل الوصول إلى الكاميرا. تأكد من السماح بالوصول أو استخدم إدخال الكود يدوياً.');
+}
+}
+
+async function startDecodingFromDevice(deviceId, videoEl, onDetected){
+if(!zxBrowserCodeReader) zxBrowserCodeReader = new ZXing.BrowserMultiFormatReader();
+try{
+// stop previous
+await zxBrowserCodeReader.reset();
+} catch(e){}
+try {
+zxBrowserCodeReader.decodeFromVideoDevice(deviceId, videoEl, (result, err) => {
+if(result){
+// found code
+try{ zxBrowserCodeReader.reset(); } catch(e){}
+if(typeof onDetected === 'function') onDetected(result.getText());
+}
+// ignore err if it's not significant
+});
+} catch(e){
+console.error(e);
+throw e;
+}
+}
+
+// stop scanner completely
+function stopScannerIfAny(){
+try{ if(zxBrowserCodeReader) zxBrowserCodeReader.reset(); } catch(e){}
+}
+
+/**************** Initialization ****************/
+// prefill username (optional)
+usernameInput.value = CORRECT_USERNAME;
+passwordInput.value = '';
+
+// If user reloads page and was already in warehouse? We'll show login always for security.
+renderProducts();
+
+// Prevent page unload with scanner running
+window.addEventListener('beforeunload', () => { stopScannerIfAny(); });
+
+// small accessibility: Enter on password triggers login
+passwordInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') loginBtn.click(); });
+
+// Prevent accidental paste of credentials? not needed
+
+// End of script
+</script>
+</body>
+</html>
